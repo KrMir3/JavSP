@@ -18,7 +18,8 @@ def re_escape(s: str) -> str:
 def resource_path(path: str) -> str:
     """获取一个随代码打包的文件在解压后的路径"""
     if getattr(sys, "frozen", False):
-        return path
+        # 打包后资源文件位于 exe 所在目录，使用绝对路径避免受启动时工作目录影响
+        return os.path.join(os.path.dirname(sys.executable), path)
     else:
         path_joined = Path(__file__).parent.parent / path
         return str(path_joined)

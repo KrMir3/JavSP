@@ -439,6 +439,7 @@ def RunNormalMode(all_movies):
 
     return_movies = []
     for movie in outer_bar:
+        inner_bar = None
         try:
             # 初始化本次循环要整理影片任务
             filenames = [os.path.split(i)[1] for i in movie.files]
@@ -523,11 +524,12 @@ def RunNormalMode(all_movies):
             if movie != all_movies[-1] and Cfg().crawler.sleep_after_scraping > Duration(0):
                 time.sleep(Cfg().crawler.sleep_after_scraping.total_seconds())
             return_movies.append(movie)
-        # except Exception as e:
-        #     logger.debug(e, exc_info=True)
-        #     logger.error(f'整理失败: {e}')
+        except Exception as e:
+            logger.debug(e, exc_info=True)
+            logger.error(f'整理失败: {e}')
         finally:
-            inner_bar.close()
+            if inner_bar is not None:
+                inner_bar.close()
     return return_movies
 
 
@@ -585,6 +587,22 @@ def error_exit(success, err_info):
 
 
 def entry():
+    # 写入文件日志，便于排查失败原因
+    try:
+        log_file = resource_path('JavSP.log')
+        file_handler = logging.FileHandler(log_file, mode='w', encoding='utf-8')
+        file_handler.setLevel(logging.DEBUG)
+        file_handler.setFormatter(logging.Formatter('%(asctime)s %(name)s:%(lineno)d %(levelname)s: %(message)s', '%Y-%m-%d %H:%M:%S'))
+        console_handler = logging.StreamHandler(sys.stdout)
+        console_handler.setLevel(logging.INFO)
+        console_handler.setFormatter(logging.Formatter('%(message)s'))
+        root_logger = logging.getLogger()
+        root_logger.setLevel(logging.DEBUG)
+        root_logger.handlers.clear()
+        root_logger.addHandler(console_handler)
+        root_logger.addHandler(file_handler)
+    except Exception:
+        logging.basicConfig(level=logging.INFO)
     try:
         Cfg()
     except ValidationError as e:
@@ -600,7 +618,7 @@ def entry():
     colorama.init(autoreset=True)
 
     # 检查更新
-    version_info = 'JavSP ' + getattr(sys, 'javsp_version', '未知版本/从代码运行')
+    version_info = 'JavSP ' + getattr(sys, 'javsp_version', 'v1.8-master-c4cfe611')
     logger.debug(version_info.center(60, '='))
     check_update(Cfg().other.check_update, Cfg().other.auto_update)
     root = get_scan_dir(Cfg().scanner.input_directory)
